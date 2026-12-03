@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pencari Koordinat Pin pada Foto</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14202b;--muted:#5d6b78;--line:#d5dce3;--soft:#e6ebf0;--btn:#1f4fd8;--btn-ink:#fff;--pin:#e5197a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1317;--card:#181d22;--ink:#e8edf2;--muted:#93a1ae;--line:#2c353d;--soft:#222a31;--btn:#6c93ff;--btn-ink:#0b1220;--pin:#ff4fa3;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{max-width:1280px;margin:0 auto;padding:20px 16px 0}
+h1{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;max-width:1280px;margin:0 auto;padding:16px}
+@media (max-width:880px){.app{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.side{display:flex;flex-direction:column;gap:16px}
+.pad{padding:14px}
+h2{margin:0 0 8px;font-size:1rem}
+button,.btn{font:inherit;font-weight:600;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--btn)}
+button:focus-visible,.btn:focus-within,.drop:focus-within{outline:2px solid var(--btn);outline-offset:2px}
+button.main{background:var(--btn);color:var(--btn-ink);border-color:var(--btn);width:100%;padding:10px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn input,.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.btn{position:relative;display:inline-block}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.bar .sp{flex:1}
+.bar #zoom{min-width:48px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:340px;margin:14px;border:2px dashed var(--line);border-radius:10px;text-align:center;padding:24px;cursor:pointer;color:var(--muted)}
+.drop.over,.drop:hover{border-color:var(--btn)}
+.drop strong{color:var(--ink);font-size:1.1rem}
+#scroller{overflow:auto;max-height:72vh;background:var(--soft);padding:0}
+#stage{position:relative;margin:0 auto;line-height:0;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#img{display:block;width:100%;height:auto;-webkit-user-drag:none}
+.pin{position:absolute;width:0;height:0;z-index:2;cursor:grab;touch-action:none}
+.pin:active{cursor:grabbing}
+.dot{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--pin);background:rgba(255,255,255,.25);box-shadow:0 0 0 1.5px #fff,0 1px 5px rgba(0,0,0,.55)}
+.dot::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--pin);box-shadow:0 0 0 1px #fff}
+.tag{position:absolute;left:9px;top:-30px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--pin);color:#fff;font:700 12px/20px "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.pin.sel .dot{box-shadow:0 0 0 1.5px #fff,0 0 0 4px var(--pin)}
+.info{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-variant-numeric:tabular-nums}
+.info dt{color:var(--muted)}
+.info dd{margin:0;word-break:break-word}
+#list{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+#list li{display:grid;grid-template-columns:28px 1fr 28px;gap:8px;align-items:start;padding:8px 6px;border-top:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums;font-size:.9rem}
+#list li.on{background:var(--soft)}
+#list b{display:inline-block;min-width:24px;height:24px;border-radius:12px;background:var(--pin);color:#fff;text-align:center;line-height:24px;font-size:.8rem}
+#list span{display:inline-block;width:48px;color:var(--muted)}
+.del{padding:0;width:28px;height:28px;line-height:1;font-size:1.1rem}
+.muted{color:var(--muted);margin:0}
+#out{width:100%;height:240px;resize:vertical;font:13px/1.5 Consolas,"Courier New",monospace;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:10px}
+#result .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pencari Koordinat Pin pada Foto</h1>
+  <p>Unggah foto, klik pada foto untuk menaruh pin, lalu geser pin ke posisi yang pas. Koordinat muncul dalam persen dan piksel. Semua berjalan di perangkat ini tanpa internet.</p>
+</header>
+
+<div class="app">
+  <section class="card" id="viewer">
+    <label class="drop" id="empty">
+      <input type="file" id="file" accept="image/*">
+      <strong>Pilih foto atau seret ke sini</strong>
+      <span>Bisa juga ditempel dengan Ctrl+V. Format JPG, PNG, WebP, dan sejenisnya.</span>
+    </label>
+
+    <div id="work" hidden>
+      <div class="bar">
+        <label class="btn">Ganti foto<input type="file" id="file2" accept="image/*"></label>
+        <button id="zout" title="Perkecil" aria-label="Perkecil">−</button>
+        <span id="zoom">100%</span>
+        <button id="zin" title="Perbesar" aria-label="Perbesar">+</button>
+        <button id="zfit">Sesuaikan</button>
+        <button id="z100">100%</button>
+        <span class="sp"></span>
+        <button id="clear">Hapus semua pin</button>
+      </div>
+      <div id="scroller"><div id="stage"><img id="img" alt="Foto yang sedang dikerjakan" draggable="false"></div></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card pad">
+      <h2>Info foto</h2>
+      <dl class="info">
+        <dt>Nama</dt><dd id="fname">—</dd>
+        <dt>Ukuran</dt><dd id="size">—</dd>
+        <dt>Kursor</dt><dd id="cursor">—</dd>
+      </dl>
+      <p class="muted" style="margin-top:8px;font-size:.85rem">Titik 0,0 ada di pojok kiri atas foto. Pin yang dipilih bisa digeser 1 piksel dengan tombol panah (Shift = 10 piksel), dan dihapus dengan tombol Delete.</p>
+    </div>
+
+    <div class="card pad">
+      <h2>Daftar pin (<span id="count">0</span>)</h2>
+      <p class="muted" id="none">Belum ada pin. Klik pada foto untuk menaruhnya.</p>
+      <ul id="list"></ul>
+      <div style="margin-top:12px"><button class="main" id="done" disabled>Selesai</button></div>
+    </div>
+
+    <div class="card pad" id="result" hidden>
+      <div class="row"><h2 style="margin:0">Hasil koordinat</h2><button id="copy">Salin teks</button></div>
+      <textarea id="out" readonly aria-label="Teks hasil koordinat"></textarea>
+    </div>
+  </aside>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),img=$('#img'),scroller=$('#scroller');
+let pins=[],sel=null,W=0,H=0,scale=1,fit=true,url=null,name='',uid=0;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const pct=v=>(v*100).toFixed(2);
+const pxv=(v,s)=>Math.round(v*s);
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+/* ---------- memuat foto ---------- */
+function ask(file){
+  if(!file)return;
+  if(!file.type.startsWith('image/')){toast('File yang dipilih bukan gambar.');return}
+  if(pins.length&&!confirm('Mengganti foto akan menghapus semua pin. Lanjutkan?'))return;
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(file);name=file.name||'foto';
+  img.onload=()=>{
+    W=img.naturalWidth;H=img.naturalHeight;pins=[];sel=null;uid=0;
+    $('#empty').hidden=true;$('#work').hidden=false;$('#result').hidden=true;
+    $('#size').textContent=W+' × '+H+' piksel';$('#fname').textContent=name;
+    setFit();render();
+  };
+  img.onerror=()=>toast('Foto tidak bisa dibuka. Coba format lain.');
+  img.src=url;
+}
+$('#file').onchange=e=>{ask(e.target.files[0]);e.target.value=''};
+$('#file2').onchange=e=>{ask(e.target.files[0]);e.target.value=''};
+const v=$('#viewer');
+v.addEventListener('dragover',e=>{e.preventDefault();$('#empty').classList.add('over')});
+v.addEventListener('dragleave',()=>$('#empty').classList.remove('over'));
+v.addEventListener('drop',e=>{e.preventDefault();$('#empty').classList.remove('over');ask(e.dataTransfer.files[0])});
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f)ask(f)});
+
+/* ---------- zoom ---------- */
+function setScale(s){scale=clamp(s,.02,8);stage.style.width=(W*scale)+'px';$('#zoom').textContent=Math.round(scale*100)+'%'}
+function setFit(){fit=true;setScale(Math.min(1,scroller.clientWidth/W,Math.max(260,innerHeight*.7)/H))}
+$('#zin').onclick=()=>{fit=false;setScale(scale*1.25)};
+$('#zout').onclick=()=>{fit=false;setScale(scale/1.25)};
+$('#z100').onclick=()=>{fit=false;setScale(1)};
+$('#zfit').onclick=setFit;
+addEventListener('resize',()=>{if(W&&fit)setFit()});
+
+/* ---------- pin ---------- */
+function toFrac(e){const r=stage.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)}}
+function place(p){p.el.style.left=(p.x*100)+'%';p.el.style.top=(p.y*100)+'%'}
+function select(p){
+  sel=p;pins.forEach(q=>q.el.classList.toggle('sel',q===p));renderList();
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+}
+function mkPin(p,i){
+  const el=document.createElement('div');
+  el.className='pin'+(p===sel?' sel':'');
+  el.innerHTML='<span class="dot"></span><span class="tag">'+(i+1)+'</span>';
+  p.el=el;place(p);
+  el.addEventListener('click',e=>e.stopPropagation());
+  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();select(p);el.setPointerCapture(e.pointerId);p.drag=true});
+  el.addEventListener('pointermove',e=>{if(!p.drag)return;const q=toFrac(e);p.x=q.x;p.y=q.y;place(p);renderList()});
+  const end=()=>{p.drag=false};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  stage.appendChild(el);
+}
+stage.addEventListener('click',e=>{
+  const q=toFrac(e);const p={id:++uid,x:q.x,y:q.y};
+  pins.push(p);sel=p;render();
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+});
+stage.addEventListener('pointermove',e=>{
+  if(!W)return;const q=toFrac(e);
+  $('#cursor').textContent='X '+pct(q.x)+'%, Y '+pct(q.y)+'% | X '+pxv(q.x,W)+', Y '+pxv(q.y,H)+' px';
+});
+stage.addEventListener('pointerleave',()=>{$('#cursor').textContent='—'});
+
+function removePin(p){
+  pins=pins.filter(q=>q!==p);if(sel===p)sel=null;
+  if(!pins.length)$('#result').hidden=true;
+  render();
+}
+$('#clear').onclick=()=>{
+  if(!pins.length)return;
+  if(confirm('Hapus semua pin?')){pins=[];sel=null;$('#result').hidden=true;render()}
+};
+
+/* ---------- tampilan ---------- */
+function render(){
+  stage.querySelectorAll('.pin').forEach(n=>n.remove());
+  pins.forEach(mkPin);renderList();
+}
+function renderList(){
+  $('#list').innerHTML=pins.map((p,i)=>
+    '<li data-id="'+p.id+'" class="'+(p===sel?'on':'')+'"><b>'+(i+1)+'</b><div>'+
+    '<div><span>Persen</span>X '+pct(p.x)+'% · Y '+pct(p.y)+'%</div>'+
+    '<div><span>Piksel</span>X '+pxv(p.x,W)+' · Y '+pxv(p.y,H)+' px</div></div>'+
+    '<button class="del" data-del="'+p.id+'" aria-label="Hapus pin '+(i+1)+'">×</button></li>').join('');
+  $('#count').textContent=pins.length;
+  $('#none').hidden=pins.length>0;
+  $('#done').disabled=!pins.length;
+  if(!$('#result').hidden)gen();
+}
+$('#list').addEventListener('click',e=>{
+  const li=e.target.closest('li');if(!li)return;
+  const p=pins.find(q=>q.id==li.dataset.id);if(!p)return;
+  if(e.target.closest('[data-del]'))removePin(p);else select(p);
+});
+
+/* ---------- hasil ---------- */
+function gen(){
+  const L=['Foto: '+name,'Ukuran foto: '+W+' x '+H+' piksel','Jumlah pin: '+pins.length,'Titik 0,0 berada di pojok kiri atas foto.',''];
+  pins.forEach((p,i)=>L.push('Pin '+(i+1),
+    'Persen: X = '+pct(p.x)+'%, Y = '+pct(p.y)+'%',
+    'Piksel: X = '+pxv(p.x,W)+' px, Y = '+pxv(p.y,H)+' px',''));
+  $('#out').value=L.join('\n').trim();
+}
+$('#done').onclick=()=>{
+  if(!pins.length){toast('Taruh minimal satu pin dulu.');return}
+  $('#result').hidden=false;gen();
+  $('#result').scrollIntoView({behavior:'smooth',block:'nearest'});
+};
+$('#copy').onclick=async()=>{
+  const t=$('#out');
+  try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}
+  toast('Teks sudah disalin.');
+};
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(!sel||/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;
+  const s=e.shiftKey?10:1;
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(d){e.preventDefault();sel.x=clamp(sel.x+d[0]*s/W,0,1);sel.y=clamp(sel.y+d[1]*s/H,0,1);place(sel);renderList()}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removePin(sel)}
+});
+})();
+</script>
+</body>
+</html>
